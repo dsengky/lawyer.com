@@ -1,0 +1,1218 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>律师业务电子卷宗系统（修复版）</title>
+    <!-- 核心库 -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.6.0/jquery.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/turn.js/4/turn.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Microsoft YaHei', Arial, sans-serif;
+        }
+
+        body {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1600px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 15px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            height: calc(100vh - 40px);
+        }
+
+        /* 头部 */
+        .header {
+            background: linear-gradient(135deg, #1a365d 0%, #2d5a9d 100%);
+            color: white;
+            padding: 20px 30px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .logo {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+
+        .logo i {
+            font-size: 2rem;
+            color: #e63946;
+        }
+
+        .logo h1 {
+            font-size: 1.8rem;
+            font-weight: 600;
+        }
+
+        .controls {
+            display: flex;
+            gap: 10px;
+        }
+
+        .btn {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 500;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            transition: all 0.3s;
+        }
+
+        .btn-primary {
+            background: #4299e1;
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background: #3182ce;
+            transform: translateY(-2px);
+        }
+
+        .btn-success {
+            background: #48bb78;
+            color: white;
+        }
+
+        .btn-success:hover {
+            background: #38a169;
+            transform: translateY(-2px);
+        }
+
+        /* 主体 */
+        .main-content {
+            display: flex;
+            flex: 1;
+            overflow: hidden;
+        }
+
+        /* 左侧面板 */
+        .sidebar {
+            width: 350px;
+            background: #f7fafc;
+            border-right: 1px solid #e2e8f0;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .tabs {
+            display: flex;
+            background: #edf2f7;
+        }
+
+        .tab {
+            flex: 1;
+            padding: 15px 10px;
+            text-align: center;
+            cursor: pointer;
+            background: #edf2f7;
+            border: none;
+            font-size: 14px;
+            transition: all 0.3s;
+        }
+
+        .tab.active {
+            background: white;
+            font-weight: 600;
+            color: #2d5a9d;
+            border-bottom: 2px solid #2d5a9d;
+        }
+
+        .tab-content {
+            flex: 1;
+            overflow-y: auto;
+            padding: 20px;
+        }
+
+        .tab-pane {
+            display: none;
+        }
+
+        .tab-pane.active {
+            display: block;
+        }
+
+        /* 封面表格样式 */
+        .cover-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 20px;
+            background: white;
+            border-radius: 8px;
+            overflow: hidden;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+        }
+
+        .cover-table th {
+            background: #edf2f7;
+            padding: 12px 15px;
+            text-align: left;
+            font-weight: 600;
+            color: #2d3748;
+            border-bottom: 1px solid #e2e8f0;
+            width: 120px;
+        }
+
+        .cover-table td {
+            padding: 12px 15px;
+            border-bottom: 1px solid #e2e8f0;
+        }
+
+        .cover-table input {
+            width: 100%;
+            padding: 8px 10px;
+            border: 1px solid #cbd5e0;
+            border-radius: 4px;
+            font-size: 14px;
+        }
+
+        .cover-table input:focus {
+            outline: none;
+            border-color: #4299e1;
+            box-shadow: 0 0 0 2px rgba(66, 153, 225, 0.1);
+        }
+
+        /* 上传区域 */
+        .upload-area {
+            border: 2px dashed #cbd5e0;
+            border-radius: 8px;
+            padding: 30px 20px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s;
+            margin-bottom: 15px;
+        }
+
+        .upload-area:hover,
+        .upload-area.dragover {
+            border-color: #4299e1;
+            background: rgba(66, 153, 225, 0.05);
+        }
+
+        .upload-icon {
+            font-size: 2.5rem;
+            color: #a0aec0;
+            margin-bottom: 10px;
+        }
+
+        /* 状态消息 */
+        .status-message {
+            padding: 15px;
+            border-radius: 8px;
+            margin: 20px 0;
+            font-size: 14px;
+        }
+
+        .status-success {
+            background: #c6f6d5;
+            color: #22543d;
+            border-left: 4px solid #38a169;
+        }
+
+        .status-error {
+            background: #fed7d7;
+            color: #742a2a;
+            border-left: 4px solid #e53e3e;
+        }
+
+        .status-info {
+            background: #bee3f8;
+            color: #2a4365;
+            border-left: 4px solid #4299e1;
+        }
+
+        /* 文件列表 */
+        .file-list {
+            max-height: 200px;
+            overflow-y: auto;
+            border: 1px solid #e2e8f0;
+            border-radius: 6px;
+            padding: 10px;
+            background: white;
+        }
+
+        .file-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 8px 10px;
+            border-bottom: 1px solid #f1f5f9;
+            font-size: 13px;
+        }
+
+        .file-item:last-child {
+            border-bottom: none;
+        }
+
+        .file-name {
+            flex: 1;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .file-remove {
+            color: #e53e3e;
+            cursor: pointer;
+            padding: 2px 6px;
+            border-radius: 4px;
+            transition: background 0.2s;
+        }
+
+        .file-remove:hover {
+            background: #fed7d7;
+        }
+
+        /* 右侧阅读区 */
+        .viewer-area {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            background: #f0f2f5;
+        }
+
+        .viewer-toolbar {
+            background: white;
+            padding: 15px 20px;
+            border-bottom: 1px solid #e2e8f0;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .page-info {
+            font-size: 14px;
+            color: #4a5568;
+        }
+
+        .flipbook-container {
+            flex: 1;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+            overflow: auto;
+        }
+
+        #flipbook {
+            width: 800px;
+            height: 600px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+        }
+
+        #flipbook .page {
+            background: white;
+            border: 1px solid #ddd;
+            overflow: hidden;
+        }
+
+        #flipbook .hard {
+            background: linear-gradient(135deg, rgb(207, 207, 112) 100%);
+            color: white;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+            padding: 40px;
+        }
+
+        /* 卷宗封面样式 */
+        .dossier-cover {
+            padding: 40px;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .cover-title {
+            font-size: 2.5rem;
+            margin-bottom: 30px;
+            text-align: center;
+            color: #1a365d;
+            border-bottom: 2px solid #1a365d;
+            padding-bottom: 15px;
+        }
+
+        .cover-content {
+            flex: 1;
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 20px;
+            align-content: start;
+        }
+
+        .cover-row {
+            display: flex;
+            align-items: center;
+            padding: 10px 0;
+            border-bottom: 1px solid #e2e8f0;
+        }
+
+        .cover-label {
+            font-weight: 600;
+            color: #2d3748;
+            width: 140px;
+            flex-shrink: 0;
+        }
+
+        .cover-value {
+            flex: 1;
+            color: #4a5568;
+        }
+
+        /* 响应式 */
+        @media (max-width: 1200px) {
+            #flipbook {
+                width: 700px;
+                height: 525px;
+            }
+        }
+
+        @media (max-width: 992px) {
+            .main-content {
+                flex-direction: column;
+            }
+
+            .sidebar {
+                width: 100%;
+                height: 40%;
+            }
+
+            #flipbook {
+                width: 100%;
+                height: 500px;
+            }
+        }
+
+        /* 打印样式 */
+        @media print {
+
+            .header,
+            .sidebar,
+            .viewer-toolbar {
+                display: none !important;
+            }
+
+            .flipbook-container {
+                padding: 0;
+            }
+
+            #flipbook {
+                width: 100% !important;
+                height: auto !important;
+                box-shadow: none;
+            }
+
+            #flipbook .page {
+                page-break-after: always;
+                box-shadow: none;
+                border: none;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+        <!-- 头部 -->
+        <div class="header">
+            <div class="logo">
+                <i class="fas fa-balance-scale"></i>
+                <h1>律师业务电子卷宗系统</h1>
+            </div>
+            <div class="controls">
+                <button class="btn btn-primary" onclick="window.print()">
+                    <i class="fas fa-print"></i> 打印卷宗
+                </button>
+                <button class="btn btn-success" onclick="downloadCompleteDossier()">
+                    <i class="fas fa-download"></i> 下载完整卷宗
+                </button>
+            </div>
+        </div>
+
+        <!-- 主体 -->
+        <div class="main-content">
+            <!-- 左侧面板 -->
+            <div class="sidebar">
+                <div class="tabs">
+                    <button class="tab active" data-tab="cover">卷宗封面</button>
+                    <button class="tab" data-tab="import">Excel导入</button>
+                    <button class="tab" data-tab="upload">上传文档</button>
+                </div>
+
+                <div class="tab-content">
+                    <!-- 卷宗封面 -->
+                    <div class="tab-pane active" id="cover-pane">
+                        <table class="cover-table">
+                            <tr>
+                                <th>律师事务所</th>
+                                <td><input type="text" id="lawFirm" value="四川智典律师事务所"></td>
+                                <th>类别</th>
+                                <td><input type="text" id="category" value="A"></td>
+                            </tr>
+                            <tr>
+                                <th>承办律师</th>
+                                <td><input type="text" id="lawyer" value="王律师"></td>
+                                <th>承办</th>
+                                <td><input type="text" id="undertake" value="承办"></td>
+                            </tr>
+                            <tr>
+                                <th>委托人</th>
+                                <td><input type="text" id="client" value="张三"></td>
+                                <th>对方当事人</th>
+                                <td><input type="text" id="opponent" value="李四"></td>
+                            </tr>
+                            <tr>
+                                <th>对方委托代理人</th>
+                                <td><input type="text" id="opponentLawyer" value="赵律师"></td>
+                                <th>案由</th>
+                                <td><input type="text" id="cause" value="合同纠纷"></td>
+                            </tr>
+                            <tr>
+                                <th>收案日期</th>
+                                <td><input type="date" id="filingDate" value="2024-03-15"></td>
+                                <th>结案日期</th>
+                                <td><input type="date" id="closingDate" value="2024-05-20"></td>
+                            </tr>
+                            <tr>
+                                <th>审（办）理机构</th>
+                                <td><input type="text" id="court" value="成都市中级人民法院"></td>
+                                <th>审级</th>
+                                <td><input type="text" id="trialLevel" value="一审"></td>
+                            </tr>
+                            <tr>
+                                <th>审（办）理机构收案号</th>
+                                <td><input type="text" id="caseNo" value="(2024)川01民初1234号"></td>
+                                <th>审（办）理结果</th>
+                                <td><input type="text" id="result" value="调解结案"></td>
+                            </tr>
+                            <tr>
+                                <th>归档日期</th>
+                                <td><input type="date" id="archivingDate" value="2024-05-25"></td>
+                                <th>立卷人</th>
+                                <td><input type="text" id="archivist" value="李助理"></td>
+                            </tr>
+                            <tr>
+                                <th>保存年限</th>
+                                <td><input type="text" id="retentionPeriod" value="永久"></td>
+                                <th>卷内页数</th>
+                                <td><input type="number" id="pageCount" value="50"></td>
+                            </tr>
+                            <tr>
+                                <th>档案号数</th>
+                                <td><input type="text" id="archiveNo" value="2024-001"></td>
+                                <th>备注</th>
+                                <td><input type="text" id="remarks" value=""></td>
+                            </tr>
+                        </table>
+
+                        <button class="btn btn-primary" onclick="updateCover()" style="width:100%; margin-top:15px;">
+                            <i class="fas fa-sync-alt"></i> 更新封面
+                        </button>
+                    </div>
+
+                    <!-- Excel导入 -->
+                    <div class="tab-pane" id="import-pane">
+                        <div class="upload-area" id="excelDropArea">
+                            <div class="upload-icon">
+                                <i class="fas fa-file-excel"></i>
+                            </div>
+                            <div>
+                                <strong>点击或拖拽Excel文件到此处</strong>
+                                <div style="font-size:12px; color:#718096; margin-top:5px;">
+                                    支持 .xls, .xlsx 格式
+                                </div>
+                            </div>
+                            <input type="file" id="excelFile" accept=".xls,.xlsx" style="display:none;">
+                        </div>
+
+                        <div id="excelStatus" class="status-message" style="display:none;"></div>
+
+                        <!-- 数据预览 -->
+                        <div id="excelPreview" style="display:none; margin-top:20px;">
+                            <div style="font-weight:500; margin-bottom:10px; color:#2d3748;">Excel数据统计表预览：</div>
+                            <div class="file-list" id="excelData">
+                                <!-- 预览数据将动态生成 -->
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 上传文档 -->
+                    <div class="tab-pane" id="upload-pane">
+                        <div class="upload-area" id="documentDropArea">
+                            <div class="upload-icon">
+                                <i class="fas fa-cloud-upload-alt"></i>
+                            </div>
+                            <div>
+                                <strong>点击或拖拽文档到此处</strong>
+                                <div style="font-size:12px; color:#718096; margin-top:5px;">
+                                    支持 PDF、图片、Word、Excel 等格式
+                                </div>
+                            </div>
+                            <input type="file" id="documentFile" multiple
+                                accept=".pdf,.jpg,.jpeg,.png,.doc,.docx,.xls,.xlsx" style="display:none;">
+                        </div>
+
+                        <div id="uploadStatus" class="status-message" style="display:none;"></div>
+
+                        <div id="uploadedFiles">
+                            <div style="font-weight:500; margin-bottom:10px; color:#2d3748;">已上传文档：</div>
+                            <div class="file-list" id="fileList">
+                                <div style="text-align:center; color:#a0aec0; padding:20px;">
+                                    暂无上传文档
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 右侧阅读区 -->
+            <div class="viewer-area">
+                <div class="viewer-toolbar">
+                    <div>
+                        <button class="btn" onclick="prevPage()">
+                            <i class="fas fa-chevron-left"></i> 上一页
+                        </button>
+                        <button class="btn" onclick="nextPage()">
+                            下一页 <i class="fas fa-chevron-right"></i>
+                        </button>
+                    </div>
+                    <div class="page-info">
+                        第 <span id="currentPage">1</span> 页 / 共 <span id="totalPages">2</span> 页
+                    </div>
+                    <div>
+                        <button class="btn" onclick="firstPage()">
+                            <i class="fas fa-step-backward"></i> 首页
+                        </button>
+                        <button class="btn" onclick="lastPage()">
+                            <i class="fas fa-step-forward"></i> 末页
+                        </button>
+                    </div>
+                </div>
+                <div class="flipbook-container">
+                    <div id="flipbook">
+                        <!-- 页面将通过JavaScript动态生成 -->
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 全局变量
+        let dossierData = {
+            cover: {},
+            files: [],
+            currentPage: 1,
+            totalPages: 2
+        };
+
+        let excelWorkbook = null;
+        let statisticsData = [];
+
+        // 初始化
+        document.addEventListener('DOMContentLoaded', function () {
+            setupTabs();
+            setupUploadAreas();
+            loadDossierData();
+            updateCover(); // 初始化封面
+        });
+
+        // 设置标签页
+        function setupTabs() {
+            const tabs = document.querySelectorAll('.tab');
+            tabs.forEach(tab => {
+                tab.addEventListener('click', function () {
+                    const tabId = this.getAttribute('data-tab');
+
+                    // 移除所有active类
+                    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+                    document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
+
+                    // 添加active类
+                    this.classList.add('active');
+                    document.getElementById(`${tabId}-pane`).classList.add('active');
+                });
+            });
+        }
+
+        // 设置上传区域
+        function setupUploadAreas() {
+            // Excel上传
+            const excelDropArea = document.getElementById('excelDropArea');
+            const excelFileInput = document.getElementById('excelFile');
+
+            excelDropArea.addEventListener('click', () => excelFileInput.click());
+            excelDropArea.addEventListener('dragover', (e) => {
+                e.preventDefault();
+                excelDropArea.classList.add('dragover');
+            });
+            excelDropArea.addEventListener('dragleave', () => {
+                excelDropArea.classList.remove('dragover');
+            });
+            excelDropArea.addEventListener('drop', (e) => {
+                e.preventDefault();
+                excelDropArea.classList.remove('dragover');
+                if (e.dataTransfer.files.length > 0) {
+                    handleExcelFile(e.dataTransfer.files[0]);
+                }
+            });
+
+            excelFileInput.addEventListener('change', (e) => {
+                if (e.target.files.length > 0) {
+                    handleExcelFile(e.target.files[0]);
+                }
+            });
+
+            // 文档上传 - 修复这里
+            const documentDropArea = document.getElementById('documentDropArea');
+            const documentFileInput = document.getElementById('documentFile');
+
+            documentDropArea.addEventListener('click', () => documentFileInput.click());
+            documentDropArea.addEventListener('dragover', (e) => {
+                e.preventDefault();
+                documentDropArea.classList.add('dragover');
+            });
+            documentDropArea.addEventListener('dragleave', () => {
+                documentDropArea.classList.remove('dragover');
+            });
+            documentDropArea.addEventListener('drop', (e) => {
+                e.preventDefault();
+                documentDropArea.classList.remove('dragover');
+                if (e.dataTransfer.files.length > 0) {
+                    handleDocumentFiles(e.dataTransfer.files);
+                }
+            });
+
+            documentFileInput.addEventListener('change', (e) => {
+                if (e.target.files.length > 0) {
+                    handleDocumentFiles(e.target.files);
+                }
+            });
+        }
+
+        // 处理Excel文件
+        function handleExcelFile(file) {
+            const reader = new FileReader();
+            reader.onload = function (e) {
+                const data = new Uint8Array(e.target.result);
+                excelWorkbook = XLSX.read(data, { type: 'array' });
+
+                // 查找统计表工作表
+                let statsSheetName = null;
+                for (let i = 0; i < excelWorkbook.SheetNames.length; i++) {
+                    if (excelWorkbook.SheetNames[i].includes('统计表') ||
+                        excelWorkbook.SheetNames[i].includes('统计') ||
+                        excelWorkbook.SheetNames[i].includes('Sheet2')) {
+                        statsSheetName = excelWorkbook.SheetNames[i];
+                        break;
+                    }
+                }
+
+                // 如果没有找到统计表，使用第一个工作表
+                if (!statsSheetName) {
+                    statsSheetName = excelWorkbook.SheetNames[0];
+                }
+
+                // 获取统计表数据
+                const statsSheet = excelWorkbook.Sheets[statsSheetName];
+                statisticsData = XLSX.utils.sheet_to_json(statsSheet);
+
+                if (statisticsData.length > 0) {
+                    // 自动填充封面信息
+                    fillCoverFromStatistics(statisticsData[0]);
+
+                    // 显示预览
+                    showExcelPreview(statisticsData);
+
+                    showStatus('excelStatus', 'Excel文件加载成功！已自动填充卷宗封面信息。', 'success');
+                } else {
+                    showStatus('excelStatus', 'Excel文件中没有统计数据！', 'error');
+                }
+            };
+            reader.readAsArrayBuffer(file);
+        }
+
+        // 从统计数据填充封面
+        function fillCoverFromStatistics(statsRow) {
+            // 映射统计表字段到封面字段
+            const fieldMapping = {
+                '律师事务所': 'lawFirm',
+                '类别': 'category',
+                '承办律师': 'lawyer',
+                '承办': 'undertake',
+                '委托人': 'client',
+                '对方当事人': 'opponent',
+                '对方委托代理人': 'opponentLawyer',
+                '案由': 'cause',
+                '收案日期': 'filingDate',
+                '结案日期': 'closingDate',
+                '受（办）理机构': 'court',
+                '办理级别': 'trialLevel',
+                '受（办）理案号': 'caseNo',
+                '受（办）理结果': 'result',
+                '归档日期': 'archivingDate',
+                '立卷人': 'archivist',
+                '保存年限': 'retentionPeriod',
+                '卷内页数': 'pageCount',
+                '归档号数': 'archiveNo',
+                '备注': 'remarks'
+            };
+
+            // 遍历映射关系，填充表单
+            Object.keys(fieldMapping).forEach(statsField => {
+                const formFieldId = fieldMapping[statsField];
+                if (statsRow[statsField] && document.getElementById(formFieldId)) {
+                    document.getElementById(formFieldId).value = statsRow[statsField];
+                }
+            });
+
+            // 更新封面
+            updateCover();
+        }
+
+        // 显示Excel预览
+        function showExcelPreview(data) {
+            const preview = document.getElementById('excelPreview');
+            const excelData = document.getElementById('excelData');
+
+            preview.style.display = 'block';
+            excelData.innerHTML = '';
+
+            // 显示前5条记录
+            data.slice(0, 5).forEach((row, index) => {
+                const rowDiv = document.createElement('div');
+                rowDiv.className = 'file-item';
+
+                // 显示关键信息
+                const category = row['类别'] || '';
+                const caseNo = row['年度字第号'] || row['受（办）理案号'] || '';
+                const client = row['委托人'] || '';
+                const opponent = row['对方当事人'] || '';
+
+                rowDiv.innerHTML = `
+                    <span class="file-name">${category} ${caseNo}</span>
+                    <span style="color:#718096; font-size:12px;">${client} vs ${opponent}</span>
+                `;
+
+                excelData.appendChild(rowDiv);
+            });
+
+            if (data.length > 5) {
+                const moreDiv = document.createElement('div');
+                moreDiv.style.textAlign = 'center';
+                moreDiv.style.color = '#718096';
+                moreDiv.style.padding = '10px';
+                moreDiv.textContent = `... 还有 ${data.length - 5} 条记录`;
+                excelData.appendChild(moreDiv);
+            }
+        }
+
+        // 处理文档文件 - 修复这里
+        function handleDocumentFiles(files) {
+            showStatus('uploadStatus', `正在上传 ${files.length} 个文件...`, 'info');
+
+            let uploadedCount = 0;
+
+            for (let i = 0; i < files.length; i++) {
+                const file = files[i];
+                const reader = new FileReader();
+
+                reader.onload = function (e) {
+                    const fileData = {
+                        id: Date.now() + i,
+                        name: file.name,
+                        type: file.type,
+                        size: file.size,
+                        data: e.target.result,
+                        uploadDate: new Date().toLocaleDateString()
+                    };
+
+                    dossierData.files.push(fileData);
+                    uploadedCount++;
+
+                    if (uploadedCount === files.length) {
+                        saveDossierData();
+                        updateFileList();
+                        updateFlipbook();
+                        showStatus('uploadStatus', `成功上传 ${files.length} 个文件！`, 'success');
+                    }
+                };
+
+                reader.onerror = function () {
+                    showStatus('uploadStatus', `文件 "${file.name}" 上传失败！`, 'error');
+                };
+
+                if (file.type.startsWith('image/')) {
+                    reader.readAsDataURL(file);
+                } else {
+                    reader.readAsDataURL(file);
+                }
+            }
+        }
+
+        // 更新文件列表
+        function updateFileList() {
+            const fileList = document.getElementById('fileList');
+
+            if (dossierData.files.length === 0) {
+                fileList.innerHTML = '<div style="text-align:center; color:#a0aec0; padding:20px;">暂无上传文档</div>';
+                return;
+            }
+
+            fileList.innerHTML = '';
+            dossierData.files.forEach(file => {
+                const fileItem = document.createElement('div');
+                fileItem.className = 'file-item';
+
+                const fileSize = (file.size / 1024).toFixed(1);
+                const fileType = file.type.split('/')[1] || 'file';
+
+                fileItem.innerHTML = `
+                    <span class="file-name">${file.name}</span>
+                    <span style="color:#718096; font-size:12px;">${fileType.toUpperCase()} • ${fileSize} KB</span>
+                    <span class="file-remove" onclick="removeFile(${file.id})">
+                        <i class="fas fa-times"></i>
+                    </span>
+                `;
+
+                fileList.appendChild(fileItem);
+            });
+        }
+
+        // 移除文件
+        function removeFile(id) {
+            dossierData.files = dossierData.files.filter(file => file.id !== id);
+            saveDossierData();
+            updateFileList();
+            updateFlipbook();
+        }
+
+        // 更新封面
+        function updateCover() {
+            dossierData.cover = {
+                lawFirm: document.getElementById('lawFirm').value,
+                category: document.getElementById('category').value,
+                undertake: document.getElementById('undertake').value,
+                lawyer: document.getElementById('lawyer').value,
+                client: document.getElementById('client').value,
+                opponent: document.getElementById('opponent').value,
+                opponentLawyer: document.getElementById('opponentLawyer').value,
+                cause: document.getElementById('cause').value,
+                filingDate: document.getElementById('filingDate').value,
+                closingDate: document.getElementById('closingDate').value,
+                court: document.getElementById('court').value,
+                trialLevel: document.getElementById('trialLevel').value,
+                caseNo: document.getElementById('caseNo').value,
+                result: document.getElementById('result').value,
+                archivingDate: document.getElementById('archivingDate').value,
+                archivist: document.getElementById('archivist').value,
+                retentionPeriod: document.getElementById('retentionPeriod').value,
+                pageCount: document.getElementById('pageCount').value,
+                archiveNo: document.getElementById('archiveNo').value,
+                remarks: document.getElementById('remarks').value
+            };
+
+            saveDossierData();
+            updateFlipbook();
+        }
+
+        // 更新翻书
+        function updateFlipbook() {
+            const flipbook = document.getElementById('flipbook');
+
+            // 销毁旧实例
+            if ($('#flipbook').data('turn')) {
+                $('#flipbook').turn('destroy');
+            }
+
+            flipbook.innerHTML = '';
+
+            // 封面 - 使用新的卷宗封面设计
+            const cover = document.createElement('div');
+            cover.className = 'hard';
+            cover.innerHTML = `
+                <div class="dossier-cover">
+                    <div class="cover-title">律师业务档案卷宗</div>
+                    <div class="cover-content">
+                        <div class="cover-row">
+                            <div class="cover-label">律师事务所</div>
+                            <div class="cover-value">${dossierData.cover.lawFirm || '四川智典律师事务所'}</div>
+                        </div>
+                        <div class="cover-row">
+                            <div class="cover-label">类别</div>
+                            <div class="cover-value">${dossierData.cover.category || 'A'}</div>
+                        </div>
+                        <div class="cover-row">
+                            <div class="cover-label">承办律师</div>
+                            <div class="cover-value">${dossierData.cover.lawyer || '王律师'}</div>
+                        </div>
+                        <div class="cover-row">
+                            <div class="cover-label">承办</div>
+                            <div class="cover-value">${dossierData.cover.undertake || '承办'}</div>
+                        </div>
+                        <div class="cover-row">
+                            <div class="cover-label">委托人</div>
+                            <div class="cover-value">${dossierData.cover.client || '张三'}</div>
+                        </div>
+                        <div class="cover-row">
+                            <div class="cover-label">对方当事人</div>
+                            <div class="cover-value">${dossierData.cover.opponent || '李四'}</div>
+                        </div>
+                        <div class="cover-row">
+                            <div class="cover-label">对方委托代理人</div>
+                            <div class="cover-value">${dossierData.cover.opponentLawyer || '赵律师'}</div>
+                        </div>
+                        <div class="cover-row">
+                            <div class="cover-label">案由</div>
+                            <div class="cover-value">${dossierData.cover.cause || '合同纠纷'}</div>
+                        </div>
+                        <div class="cover-row">
+                            <div class="cover-label">收案日期</div>
+                            <div class="cover-value">${dossierData.cover.filingDate || '2024-03-15'}</div>
+                        </div>
+                        <div class="cover-row">
+                            <div class="cover-label">结案日期</div>
+                            <div class="cover-value">${dossierData.cover.closingDate || '2024-05-20'}</div>
+                        </div>
+                        <div class="cover-row">
+                            <div class="cover-label">审（办）理机构</div>
+                            <div class="cover-value">${dossierData.cover.court || '成都市中级人民法院'}</div>
+                        </div>
+                        <div class="cover-row">
+                            <div class="cover-label">审级</div>
+                            <div class="cover-value">${dossierData.cover.trialLevel || '一审'}</div>
+                        </div>
+                        <div class="cover-row">
+                            <div class="cover-label">审（办）理机构收案号</div>
+                            <div class="cover-value">${dossierData.cover.caseNo || '(2024)川01民初1234号'}</div>
+                        </div>
+                        <div class="cover-row">
+                            <div class="cover-label">审（办）理结果</div>
+                            <div class="cover-value">${dossierData.cover.result || '调解结案'}</div>
+                        </div>
+                        <div class="cover-row">
+                            <div class="cover-label">归档日期</div>
+                            <div class="cover-value">${dossierData.cover.archivingDate || '2024-05-25'}</div>
+                        </div>
+                        <div class="cover-row">
+                            <div class="cover-label">立卷人</div>
+                            <div class="cover-value">${dossierData.cover.archivist || '李助理'}</div>
+                        </div>
+                        <div class="cover-row">
+                            <div class="cover-label">保存年限</div>
+                            <div class="cover-value">${dossierData.cover.retentionPeriod || '永久'}</div>
+                        </div>
+                        <div class="cover-row">
+                            <div class="cover-label">卷内页数</div>
+                            <div class="cover-value">${dossierData.cover.pageCount || '50'} 页</div>
+                        </div>
+                        <div class="cover-row">
+                            <div class="cover-label">档案号数</div>
+                            <div class="cover-value">${dossierData.cover.archiveNo || '2024-001'}</div>
+                        </div>
+                        <div class="cover-row">
+                            <div class="cover-label">备注</div>
+                            <div class="cover-value">${dossierData.cover.remarks || ''}</div>
+                        </div>
+                    </div>
+                </div>
+            `;
+            flipbook.appendChild(cover);
+
+            // 目录页
+            const directory = document.createElement('div');
+            directory.className = 'hard';
+            directory.innerHTML = `
+                <div style="font-size:1.8rem; color:#1a365d; margin-bottom:2rem; text-align:center;">卷内目录</div>
+                <div style="text-align:left; font-size:0.9rem; padding:0 40px;">
+                    <div class="directory-item" onclick="goToPage(1)" style="display:flex; justify-content:space-between; margin-bottom:0.8rem; padding-bottom:0.5rem; border-bottom:1px dotted #ccc; cursor:pointer;">
+                        <span>1. 卷宗封面</span><span>第1页</span>
+                    </div>
+                    <div class="directory-item" onclick="goToPage(2)" style="display:flex; justify-content:space-between; margin-bottom:0.8rem; padding-bottom:0.5rem; border-bottom:1px dotted #ccc; cursor:pointer;">
+                        <span>2. 卷内目录</span><span>第2页</span>
+                    </div>
+                    ${dossierData.files.map((file, index) => `
+                        <div class="directory-item" onclick="goToPage(${index + 3})" style="display:flex; justify-content:space-between; margin-bottom:0.8rem; padding-bottom:0.5rem; border-bottom:1px dotted #ccc; cursor:pointer;">
+                            <span>${index + 3}. ${file.name}</span><span>第${index + 3}页</span>
+                        </div>
+                    `).join('')}
+                </div>
+            `;
+            flipbook.appendChild(directory);
+
+            // 文档页
+            dossierData.files.forEach((file, index) => {
+                const page = document.createElement('div');
+                page.className = 'page';
+                page.style.padding = '20px';
+
+                if (file.type.startsWith('image/')) {
+                    page.innerHTML = `
+                        <div style="text-align:center; height:100%; display:flex; flex-direction:column;">
+                            <div style="font-weight:bold; margin-bottom:15px; color:#1a365d;">${file.name}</div>
+                            <div style="flex:1; display:flex; justify-content:center; align-items:center; border:1px solid #eee; border-radius:4px; overflow:hidden;">
+                                <img src="${file.data}" style="max-width:100%; max-height:100%; object-fit:contain;">
+                            </div>
+                            <div style="margin-top:10px; font-size:12px; color:#666;">上传日期：${file.uploadDate}</div>
+                        </div>
+                    `;
+                } else {
+                    page.innerHTML = `
+                        <div style="height:100%; display:flex; flex-direction:column;">
+                            <div style="font-weight:bold; margin-bottom:15px; color:#1a365d; text-align:center;">${file.name}</div>
+                            <div style="flex:1; display:flex; justify-content:center; align-items:center; border:1px solid #eee; border-radius:4px;">
+                                <div style="text-align:center;">
+                                    <i class="fas fa-file-alt" style="font-size:3rem; color:#666; margin-bottom:15px;"></i>
+                                    <div>点击打印可查看完整内容</div>
+                                    <div style="font-size:12px; color:#999; margin-top:10px;">${file.type}</div>
+                                </div>
+                            </div>
+                            <div style="margin-top:10px; font-size:12px; color:#666; text-align:center;">上传日期：${file.uploadDate}</div>
+                        </div>
+                    `;
+                }
+
+                flipbook.appendChild(page);
+            });
+
+            // 初始化Turn.js
+            $('#flipbook').turn({
+                width: $('#flipbook').width(),
+                height: $('#flipbook').height(),
+                autoCenter: true,
+                elevation: 50,
+                gradients: true,
+                duration: 1000
+            });
+
+            // 更新页数
+            dossierData.totalPages = 2 + dossierData.files.length;
+            document.getElementById('totalPages').textContent = dossierData.totalPages;
+            document.getElementById('currentPage').textContent = dossierData.currentPage;
+        }
+
+        // 翻页功能
+        function prevPage() {
+            if (dossierData.currentPage > 1) {
+                dossierData.currentPage--;
+                $('#flipbook').turn('previous');
+                document.getElementById('currentPage').textContent = dossierData.currentPage;
+            }
+        }
+
+        function nextPage() {
+            if (dossierData.currentPage < dossierData.totalPages) {
+                dossierData.currentPage++;
+                $('#flipbook').turn('next');
+                document.getElementById('currentPage').textContent = dossierData.currentPage;
+            }
+        }
+
+        function firstPage() {
+            dossierData.currentPage = 1;
+            $('#flipbook').turn('page', 1);
+            document.getElementById('currentPage').textContent = dossierData.currentPage;
+        }
+
+        function lastPage() {
+            dossierData.currentPage = dossierData.totalPages;
+            $('#flipbook').turn('page', dossierData.totalPages);
+            document.getElementById('currentPage').textContent = dossierData.currentPage;
+        }
+
+        function goToPage(page) {
+            dossierData.currentPage = page;
+            $('#flipbook').turn('page', page);
+            document.getElementById('currentPage').textContent = dossierData.currentPage;
+        }
+
+        // 下载完整卷宗
+        function downloadCompleteDossier() {
+            const dossierPackage = {
+                metadata: {
+                    exportedAt: new Date().toISOString(),
+                    version: "1.0",
+                    description: "律师业务电子卷宗完整包"
+                },
+                cover: dossierData.cover,
+                files: dossierData.files.map(file => ({
+                    name: file.name,
+                    type: file.type,
+                    size: file.size,
+                    uploadDate: file.uploadDate,
+                    data: file.data // Base64编码的文件数据
+                }))
+            };
+
+            const dataStr = JSON.stringify(dossierPackage, null, 2);
+            const dataUri = 'data:application/json;charset=utf-8,' + encodeURIComponent(dataStr);
+
+            const exportFileDefaultName = `律师卷宗_${dossierData.cover.caseNo || '未命名'}_${new Date().toISOString().slice(0, 10)}.json`;
+
+            const linkElement = document.createElement('a');
+            linkElement.setAttribute('href', dataUri);
+            linkElement.setAttribute('download', exportFileDefaultName);
+            linkElement.click();
+
+            showStatus('uploadStatus', `卷宗已下载为 "${exportFileDefaultName}"`, 'success');
+        }
+
+        // 显示状态消息
+        function showStatus(elementId, message, type) {
+            const statusDiv = document.getElementById(elementId);
+            statusDiv.className = `status-message status-${type}`;
+            statusDiv.textContent = message;
+            statusDiv.style.display = 'block';
+
+            // 5秒后自动消失
+            setTimeout(() => {
+                statusDiv.style.display = 'none';
+            }, 5000);
+        }
+
+        // 保存和加载数据
+        function saveDossierData() {
+            try {
+                localStorage.setItem('lawyerDossierData', JSON.stringify(dossierData));
+            } catch (e) {
+                console.error('保存数据失败:', e);
+            }
+        }
+
+        function loadDossierData() {
+            try {
+                const savedData = localStorage.getItem('lawyerDossierData');
+                if (savedData) {
+                    dossierData = JSON.parse(savedData);
+                    updateFileList();
+                }
+            } catch (e) {
+                console.error('加载数据失败:', e);
+            }
+        }
+    </script>
+</body>
+
+</html>
